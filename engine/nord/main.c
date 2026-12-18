@@ -17,6 +17,7 @@ static long memavail_kb(void) { FILE *f = fopen("/proc/meminfo", "r"); char k[64
 
 static void noop_unit(void *c, int u, int t) { (void)c; (void)u; (void)t; }
 static int argmax(const float *x, int n) { int b = 0; for (int i = 1; i < n; i++) if (x[i] > x[b]) b = i; return b; }
+#include "sample22.h"
 // serve images: "I <start> <nx> <ny> <key hex> <file>" lines before a "G" (file from nordvis: 'NVE1' nx ny n_embd + rows).
 // Loaded rows are kept per key so a follow-up turn with the same picture does not reread it.
 static NordImg img_pend[NORD_MAXIMG]; static int n_img_pend;
@@ -323,7 +324,8 @@ int main(int argc, char **argv) {
             }
             memcpy(ctxt, in, (size_t)n * 4); len = n; memcpy(prev_img, nord_img, sizeof(NordImg) * nord_nimg); prev_nimg = nord_nimg;
             double tpre = now_sec() - tp;   // target prefill (incl. snapshot copies): the first token is known now
-            int tok = argmax(logits, V), ngot = 1, passes = 0, drafted = 0, accepted = 0;
+            NS22 samp22=init22();
+            int tok = pick22(&samp22,logits,V,ctxt+n,0), ngot = 1, passes = 0, drafted = 0, accepted = 0;
             ctxt[len++] = tok; printf("P %d %d %.2f\n", n, keep, tpre); printf("T %d\n", tok); fflush(stdout);
             double tx = now_sec();
             if (dm) drafter_mtp_prefill(dm, in, n);   // MTP catch-up after the first token is out
@@ -343,7 +345,7 @@ int main(int argc, char **argv) {
                 st->spec = nd > 0; forward(&m, st, vin, nd + 1, logits, nd > 0); st->spec = 0;
                 int a = 0;
                 for (int i = 0; i <= nd; i++) {
-                    int p = argmax(logits + (size_t)i * V, V); a = i + 1;
+                    int p = pick22(&samp22,logits+(size_t)i*V,V,ctxt+n,len-n); a = i + 1;
                     ctxt[len++] = p; ngot++; tok = p;
                     if (i < nd && p == draft[i]) { accepted++; if (p == stop || ngot >= max) break; continue; }
                     break;
