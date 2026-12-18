@@ -1,0 +1,27 @@
+name: Nord Android ARM64
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/nord-android.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: engine
+      - name: Собрать движок
+        run: make -B -C engine/nord nord-android NDK="${ANDROID_NDK_HOME:?}"
+      - name: Проверить архитектуру и упаковать
+        run: |
+          file engine/nord/nord-android | grep -i aarch64
+          tar -C engine/nord -czf nord-android.tar.gz nord-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nord-android-arm64
+          path: nord-android.tar.gz
+          if-no-files-found: error
